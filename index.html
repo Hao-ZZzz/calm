@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d0a12">
+<title>今天的气 · 到这儿为止</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #0d0a12; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Songti SC", Arial, sans-serif;
+    color: #fff;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: none;
+  }
+
+  .scene { position: fixed; inset: 0; overflow: hidden; }
+
+  .sky {
+    position: absolute; inset: 0; z-index: 0;
+    background:
+      radial-gradient(120% 75% at 50% 0%, rgba(86,54,128,.50) 0%, rgba(46,29,80,.30) 42%, rgba(13,10,18,0) 72%),
+      radial-gradient(95% 55% at 50% 106%, rgba(255,120,175,.16) 0%, rgba(13,10,18,0) 62%),
+      #0d0a12;
+  }
+
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; }
+
+  header {
+    position: absolute; top: 8.5%; left: 0; right: 0;
+    text-align: center; z-index: 3; pointer-events: none;
+  }
+  h1 {
+    font-size: 26px; font-weight: 600; letter-spacing: 7px;
+    color: #ffe6f2;
+    text-shadow: 0 0 26px rgba(255,140,190,.42), 0 0 60px rgba(200,120,255,.20);
+  }
+  .sub {
+    margin-top: 13px; font-size: 11.5px; letter-spacing: 3px;
+    color: rgba(255,222,238,.50);
+  }
+
+  #bubbles { position: absolute; inset: 0; z-index: 2; }
+
+  .bub {
+    position: absolute; left: 0; top: 0;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; letter-spacing: 2px;
+    color: rgba(228,218,248,.92);
+    background: radial-gradient(circle at 34% 28%, rgba(255,255,255,.14), rgba(150,130,190,.19) 55%, rgba(66,52,104,.25));
+    border: 1px solid rgba(206,192,244,.20);
+    box-shadow: 0 0 24px rgba(148,118,220,.16), inset 0 0 20px rgba(255,255,255,.045);
+    will-change: transform;
+    pointer-events: none;
+  }
+
+  .ft {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 13px; letter-spacing: 1px;
+    color: #ffe0ec; white-space: nowrap;
+    text-shadow: 0 0 12px rgba(255,140,190,.75);
+    pointer-events: none;
+    animation: ftUp 1.5s ease-out forwards;
+  }
+  @keyframes ftUp {
+    0%   { opacity: 0; transform: translate(-50%, -50%) scale(.8); }
+    18%  { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -150%) scale(1.06); }
+  }
+
+  #hint {
+    position: absolute; left: 0; right: 0; bottom: 4.8%; z-index: 3;
+    text-align: center; font-size: 11px; letter-spacing: 3px;
+    color: rgba(255,222,238,.36);
+    animation: breathe 3.2s ease-in-out infinite;
+    pointer-events: none;
+    transition: opacity .6s;
+  }
+  @keyframes breathe { 0%,100% { opacity: .30; } 50% { opacity: .62; } }
+  #hint.gone { opacity: 0; animation: none; }
+
+  #end {
+    position: absolute; inset: 0; z-index: 4;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity .9s ease;
+    background: radial-gradient(60% 50% at 50% 50%, rgba(255,120,175,.10) 0%, rgba(13,10,18,0) 70%);
+  }
+  #end.show { opacity: 1; pointer-events: auto; }
+  #end svg {
+    width: 92px; height: 84px;
+    filter: drop-shadow(0 0 26px rgba(255,130,185,.65));
+    animation: beat 1.6s ease-in-out infinite;
+  }
+  @keyframes beat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  #end .l1 { margin-top: 26px; font-size: 20px; letter-spacing: 4px; color: #ffe6f2; }
+  #end .l2 { margin-top: 12px; font-size: 13px; letter-spacing: 2px; color: rgba(255,222,238,.62); }
+  #end .l3 { margin-top: 42px; font-size: 11px; letter-spacing: 2px; color: rgba(255,222,238,.34); }
+
+  .sound {
+    position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9;
+    width: 40px; height: 40px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,190,220,.22);
+    color: #ffd9e8; font-size: 17px;
+    opacity: 0; transition: opacity .5s;
+    cursor: pointer;
+  }
+  .sound.on { opacity: .85; }
+  .sound.paused::after {
+    content: ''; position: absolute; width: 22px; height: 1.5px;
+    background: #ffd9e8; transform: rotate(-45deg); border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+<div class="scene">
+  <div class="sky"></div>
+  <canvas id="fx"></canvas>
+
+  <header>
+    <h1>今天的气</h1>
+    <p class="sub">到这儿为止</p>
+  </header>
+
+  <div id="bubbles"></div>
+
+  <div id="hint">用手指划一下</div>
+
+  <div id="end">
+    <svg viewBox="0 0 100 92" aria-hidden="true">
+      <path d="M50 84 C22 62 6 46 6 28 C6 14 17 5 30 5 C38 5 45 10 50 17 C55 10 62 5 70 5 C83 5 94 14 94 28 C94 46 78 62 50 84 Z" fill="#ff8fb3"/>
+    </svg>
+    <p class="l1">都清干净了。</p>
+    <p class="l2">是他们不讲理，不是你不好。</p>
+    <p class="l3">点 一 下 · 再 来 一 次</p>
+  </div>
+
+  <div class="sound" id="sound">♪</div>
+</div>
+
+<script>
+(function() {
+  var W = 0, H = 0;
+  var canvas = document.getElementById('fx');
+  var ctx = canvas.getContext('2d');
+  var bubblesEl = document.getElementById('bubbles');
+  var hintEl = document.getElementById('hint');
+  var endEl = document.getElementById('end');
+  var bubbles = [];
+  var particles = [];
+  var left = 0;
+  var last = 0;
+
+  var WORDS = ['烦','气','无语','离谱','憋屈','凭什么','不讲理','心累','委屈','恶心','气死','什么玩意'];
+  var SAYS = ['不是你的问题','你没错','他们才离谱','别往心里去','你已经做得很好了','不值得','摸摸','我在呢','今天辛苦了','气出完就翻篇'];
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function build() {
+    bubblesEl.innerHTML = '';
+    bubbles = [];
+    particles = [];
+    left = 0;
+
+    var N = 14;
+    for (var i = 0; i < N; i++) {
+      var r = 30 + Math.random() * 22;
+      var x, y, ok, tries = 0;
+      do {
+        ok = true;
+        x = r + 10 + Math.random() * (W - r * 2 - 20);
+        y = H * 0.22 + r + Math.random() * (H * 0.68 - r * 2);
+        for (var j = 0; j < bubbles.length; j++) {
+          var d = Math.hypot(x - bubbles[j].x, y - bubbles[j].y);
+          if (d < r + bubbles[j].r + 6) { ok = false; break; }
+        }
+        tries++;
+      } while (!ok && tries < 50);
+
+      var el = document.createElement('div');
+      el.className = 'bub';
+      el.style.width = r * 2 + 'px';
+      el.style.height = r * 2 + 'px';
+      el.style.margin = (-r) + 'px 0 0 ' + (-r) + 'px';
+      el.style.fontSize = (r > 40 ? 15 : 13) + 'px';
+      el.textContent = WORDS[i % WORDS.length];
+      bubblesEl.appendChild(el);
+
+      bubbles.push({
+        el: el, x: x, y: y, r: r,
+        vx: (Math.random() - 0.5) * 24,
+        vy: (Math.random() - 0.5) * 24,
+        alive: true
+      });
+    }
+
+    left = N;
+    hintEl.classList.remove('gone');
+    hintEl.textContent = '用手指划一下';
+    endEl.classList.remove('show');
+    requestAnimationFrame(loop);
+  }
+
+  function drawHeart(x, y, size, rot, color, alpha) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    var s = size / 32;
+    ctx.scale(s, s);
+    ctx.beginPath();
+    for (var t = 0; t < Math.PI * 2; t += 0.1) {
+      var px = 16 * Math.pow(Math.sin(t), 3);
+      var py = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      if (t === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function loop(t) {
+    var dt = Math.min(0.05, (t - last) / 1000 || 0.016);
+    last = t;
+
+    for (var i = 0; i < bubbles.length; i++) {
+      var b = bubbles[i];
+      if (!b.alive) continue;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      if (b.x < b.r + 6) { b.x = b.r + 6; b.vx = Math.abs(b.vx); }
+      if (b.x > W - b.r - 6) { b.x = W - b.r - 6; b.vx = -Math.abs(b.vx); }
+      if (b.y < H * 0.20 + b.r) { b.y = H * 0.20 + b.r; b.vy = Math.abs(b.vy); }
+      if (b.y > H * 0.92 - b.r) { b.y = H * 0.92 - b.r; b.vy = -Math.abs(b.vy); }
+      b.el.style.transform = 'translate3d(' + b.x + 'px,' + b.y + 'px,0)';
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (var j = particles.length - 1; j >= 0; j--) {
+      var p = particles[j];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 58 * dt;
+      p.vx *= 0.987;
+      p.life -= dt * 1.12;
+      p.rot += p.vr * dt;
+      if (p.life <= 0) { particles.splice(j, 1); continue; }
+      drawHeart(p.x, p.y, p.size, p.rot, p.color, Math.max(0, p.life));
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(loop);
+  }
+
+  function burst(x, y) {
+    for (var i = 0; i < 9; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 42 + Math.random() * 110;
+      particles.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 42,
+        life: 1,
+        size: 8 + Math.random() * 12,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 7,
+        color: Math.random() < 0.45 ? '#ff8fb3' : (Math.random() < 0.5 ? '#ffd9a0' : '#ffe6f7')
+      });
+    }
+  }
+
+  function floatText(x, y, text) {
+    var s = document.createElement('span');
+    s.className = 'ft';
+    s.textContent = text;
+    s.style.left = x + 'px';
+    s.style.top = y + 'px';
+    bubblesEl.appendChild(s);
+    setTimeout(function() { s.remove(); }, 1600);
+  }
+
+  function pop(b) {
+    if (!b.alive) return;
+    b.alive = false;
+    if (b.el.parentNode) b.el.parentNode.removeChild(b.el);
+    burst(b.x, b.y);
+    floatText(b.x, b.y - 10, SAYS[Math.floor(Math.random() * SAYS.length)]);
+    left--;
+    if (left > 0) {
+      hintEl.textContent = '还剩 ' + left + ' 个 · 继续划';
+    } else {
+      hintEl.classList.add('gone');
+      setTimeout(function() { endEl.classList.add('show'); }, 650);
+    }
+  }
+
+  function segDist(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var l2 = dx * dx + dy * dy;
+    if (l2 === 0) return Math.hypot(px - x1, py - y1);
+    var t = ((px - x1) * dx + (py - y1) * dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  var ptr = { x: 0, y: 0, down: false };
+
+  function onDown(x, y) {
+    ptr.down = true;
+    ptr.x = x;
+    ptr.y = y;
+  }
+
+  function onMove(x, y) {
+    if (!ptr.down) return;
+    for (var i = 0; i < bubbles.length; i++) {
+      var b = bubbles[i];
+      if (!b.alive) continue;
+      if (segDist(b.x, b.y, ptr.x, ptr.y, x, y) < b.r + 8) pop(b);
+    }
+    ptr.x = x;
+    ptr.y = y;
+  }
+
+  function onUp() { ptr.down = false; }
+
+  /* ---------- 音乐：Web Audio 实时合成（Am - F - C - G，很轻的垫音） ---------- */
+  var ac = null, musicOn = false, chordIdx = 0;
+
+  function ensureAudio() {
+    if (ac) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = new AC();
+  }
+
+  function unlock() {
+    ensureAudio();
+    if (!ac) return;
+    if (ac.state === 'suspended') { try { ac.resume(); } catch (e) {} }
+    if (!musicOn) {
+      musicOn = true;
+      document.getElementById('sound').classList.add('on');
+      setTimeout(scheduleMusic, 320);
+    }
+  }
+
+  function pad(freq, when, dur, vol) {
+    var o1 = ac.createOscillator();
+    var o2 = ac.createOscillator();
+    var g = ac.createGain();
+    o1.type = 'sine';
+    o2.type = 'triangle';
+    o1.frequency.value = freq;
+    o2.frequency.value = freq * 2.006;
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(vol, when + 1.4);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o1.connect(g); o2.connect(g);
+    g.connect(ac.destination);
+    o1.start(when); o2.start(when);
+    o1.stop(when + dur + 0.1); o2.stop(when + dur + 0.1);
+  }
+
+  function bell(freq, when, dur, vol) {
+    var o = ac.createOscillator();
+    var g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0, when);
+    g.gain.linearRampToValueAtTime(vol, when + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(when); o.stop(when + dur + 0.05);
+  }
+
+  var CHORDS = [
+    [110.00, 130.81, 164.81],
+    [87.31, 110.00, 130.81],
+    [130.81, 164.81, 196.00],
+    [98.00, 123.47, 146.83]
+  ];
+
+  function scheduleMusic() {
+    if (!ac || !musicOn) return;
+    var t = ac.currentTime;
+    var c = CHORDS[chordIdx % CHORDS.length];
+    for (var i = 0; i < c.length; i++) {
+      pad(c[i], t + i * 0.03, 4.4, 0.038);
+    }
+    if (Math.random() < 0.55) {
+      var his = [523.25, 659.25, 783.99, 880.00];
+      bell(his[Math.floor(Math.random() * his.length)], t + 1.4 + Math.random() * 1.8, 1.9, 0.045);
+    }
+    chordIdx++;
+    setTimeout(scheduleMusic, 4200);
+  }
+
+  document.getElementById('sound').addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (!ac) { unlock(); return; }
+    if (musicOn) {
+      musicOn = false;
+      this.classList.remove('on');
+      this.classList.add('paused');
+    } else {
+      musicOn = true;
+      this.classList.remove('paused');
+      this.classList.add('on');
+      scheduleMusic();
+    }
+  });
+
+  /* ---------- 事件 ---------- */
+  document.addEventListener('pointerdown', function(e) {
+    unlock();
+    onDown(e.clientX, e.clientY);
+    onMove(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointermove', function(e) {
+    onMove(e.clientX, e.clientY);
+  });
+  document.addEventListener('pointerup', onUp);
+  document.addEventListener('pointercancel', onUp);
+
+  document.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    unlock();
+    var t = e.touches[0];
+    onDown(t.clientX, t.clientY);
+    onMove(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchmove', function(e) {
+    e.preventDefault();
+    var t = e.touches[0];
+    onMove(t.clientX, t.clientY);
+  }, { passive: false });
+  document.addEventListener('touchend', onUp);
+  document.addEventListener('touchcancel', onUp);
+
+  endEl.addEventListener('click', function() {
+    build();
+  });
+
+  window.addEventListener('resize', function() {
+    resize();
+    build();
+  });
+
+  /* ---------- 启动 ---------- */
+  resize();
+  build();
+})();
+</script>
+</body>
+</html>
